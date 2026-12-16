@@ -81,7 +81,7 @@ function welcomeHTML(s){
     </div>
     <p class="wl-label">Escolha por onde começar</p>
     <div class="wl-grid">${cards}</div>
-    ${extra}`;
+    `;
 }
 
 /* a primeira seção vira a página de boas-vindas; as outras continuam iguais */
