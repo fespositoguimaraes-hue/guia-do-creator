@@ -411,3 +411,109 @@ welcomeHTML = function(s){
   try { return _welcomeHTMLOriginal(s); }
   finally { SECTIONS.forEach((x, i) => { x.dek = saved[i]; }); }
 };
+
+/* =========================================================
+   BIBLIOTECA DE VÍDEOS EM "MÓDULOS"
+   Os formatos viram capas verticais numa fileira que arrasta pro lado.
+   FOTOS DAS CAPAS: coloque o ID do Google Drive de cada foto abaixo, usando o
+   "id" do formato. Sem foto, a capa aparece com fundo escuro e o nome do formato.
+   ========================================================= */
+const FORMAT_COVERS = {
+  // "unboxing": "ID_DO_DRIVE",
+  // "review": "ID_DO_DRIVE",
+  // "testimonial": "ID_DO_DRIVE",
+  // "antes-depois": "ID_DO_DRIVE",
+  // "tutorial": "ID_DO_DRIVE",
+  // "dia-na-vida": "ID_DO_DRIVE",
+  // "solucao-problema": "ID_DO_DRIVE",
+  // "sensorial": "ID_DO_DRIVE",
+  // "tela-verde": "ID_DO_DRIVE",
+  // "quebra-expectativa": "ID_DO_DRIVE",
+  // "pov": "ID_DO_DRIVE",
+};
+const FORMAT_HANDLE = "@byfeguimaraes";
+
+(function(){
+  const css = `
+  .fm-wrap{position:relative; margin:0 0 10px;}
+  .fm-top{display:flex; align-items:center; justify-content:space-between; margin:0 0 12px;}
+  .fm-label{font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+    color:rgba(58,54,47,0.5); margin:0;}
+  .fm-arrows{display:flex; gap:8px;}
+  .fm-arrow{all:unset; cursor:pointer; width:36px; height:36px; border-radius:50%; background:#fff; border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; color:var(--graphite);}
+  .fm-arrow:hover{background:var(--graphite); color:#fff;}
+  .fm-arrow svg{width:18px; height:18px;}
+  #fmt-grid[hidden]{display:none !important;}
+  .fm-top:has(+ #fmt-grid[hidden]){display:none;}
+  #fmt-grid.fm-row:not([hidden]){display:flex !important; grid-template-columns:none;}
+  #fmt-grid.fm-row{gap:14px; overflow-x:auto; scroll-snap-type:x mandatory;
+    scroll-behavior:smooth; padding:2px 2px 14px; margin:0; scrollbar-width:thin;}
+  #fmt-grid.fm-row .fmt-card.fm-card{all:unset; box-sizing:border-box; cursor:pointer; flex:0 0 210px; aspect-ratio:2/3;
+    scroll-snap-align:start; position:relative; border-radius:16px; overflow:hidden; background:#2E2A26; color:#fff;
+    transition:transform .2s ease, box-shadow .2s ease;}
+  #fmt-grid.fm-row .fmt-card.fm-card:hover{transform:translateY(-4px); box-shadow:0 14px 28px rgba(42,39,36,0.25);}
+  #fmt-grid.fm-row .fmt-card.fm-card:focus-visible{outline:3px solid var(--rec); outline-offset:3px;}
+  .fm-bg{position:absolute; inset:0; background:radial-gradient(120% 80% at 50% 30%, #5A534C 0%, #2E2A26 70%);}
+  .fm-bg img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
+  .fm-shade{position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.65) 100%);}
+  .fm-deco{position:absolute; top:-30px; right:-30px; width:120px; height:120px; border-radius:50%; border:14px solid var(--rec); opacity:.85;}
+  .fm-mid{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:0 16px; gap:12px;}
+  .fm-kicker{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.3em; color:rgba(255,255,255,0.75);}
+  .fm-title{font-family:'Big Shoulders Display',sans-serif; font-weight:800; text-transform:uppercase; font-size:34px;
+    line-height:.92; color:#F4E7D6; max-width:100%; overflow-wrap:anywhere;}
+  .fm-handle{position:absolute; bottom:16px; left:0; right:0; text-align:center; font-size:11px; letter-spacing:.08em;
+    color:rgba(255,255,255,0.6);}
+  .fm-card.has-photo .fm-mid{justify-content:flex-end; align-items:flex-start; text-align:left; padding:0 16px 18px;}
+  .fm-card.has-photo .fm-title{font-size:26px;}
+  .fm-card.has-photo .fm-deco, .fm-card.has-photo .fm-handle{display:none;}
+  @media (max-width:640px){
+    #fmt-grid.fm-row .fmt-card.fm-card{flex-basis:62%;}
+    .fm-arrows{display:none;}
+  }`;
+  const st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+})();
+
+function fmCoverHTML(f, i){
+  const photo = FORMAT_COVERS[f.id];
+  const img = photo ? `<img src="https://drive.google.com/thumbnail?id=${esc(photo)}&sz=w800" alt="" loading="lazy">` : '';
+  return `<span class="fm-bg">${img}</span>${photo ? '<span class="fm-shade"></span>' : '<span class="fm-deco"></span>'}
+    <span class="fm-mid">
+      <span class="fm-kicker">FORMATO ${String(i + 1).padStart(2, '0')}</span>
+      <span class="fm-title">${String(f.title).replace(/\//g, '/<wbr>')}</span>
+    </span>
+    <span class="fm-handle">${esc(FORMAT_HANDLE)}</span>`;
+}
+function fmApply(){
+  const grid = document.getElementById('fmt-grid');
+  const s = SECTIONS.find(x => x.kind === 'formats');
+  if (!grid || !s || grid.classList.contains('fm-row')) return;
+  grid.classList.add('fm-row');
+  grid.querySelectorAll('.fmt-card').forEach(card => {
+    const i = s.formats.findIndex(f => f.id === card.dataset.fmt);
+    if (i < 0) return;
+    card.classList.add('fm-card');
+    if (FORMAT_COVERS[card.dataset.fmt]) card.classList.add('has-photo');
+    card.setAttribute('aria-label', s.formats[i].title);
+    card.innerHTML = fmCoverHTML(s.formats[i], i);
+  });
+  const arrow = d => `<button type="button" class="fm-arrow" data-fm="${d}" aria-label="${d < 0 ? 'Voltar' : 'Avançar'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg></button>`;
+  const top = document.createElement('div');
+  top.className = 'fm-top';
+  top.innerHTML = `<p class="fm-label">Arraste para ver todos os formatos</p><div class="fm-arrows">${arrow(-1)}${arrow(1)}</div>`;
+  grid.parentNode.insertBefore(top, grid);
+}
+const _buildGuideBeforeCovers = buildGuide;
+buildGuide = function(){
+  _buildGuideBeforeCovers();
+  fmApply();
+};
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.fm-arrow');
+  if (!btn) return;
+  const grid = document.getElementById('fmt-grid');
+  if (grid) grid.scrollBy({ left: Number(btn.dataset.fm) * grid.clientWidth * 0.8, behavior: 'smooth' });
+});
