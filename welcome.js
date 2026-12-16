@@ -682,3 +682,139 @@ document.addEventListener('keydown', e => {
   const m = document.getElementById('fv-modal');
   if (e.key === 'Escape' && m && !m.hidden) m.hidden = true;
 });
+/* =========================================================
+   PÁGINA DE BOAS-VINDAS v2: topo claro com foto em arco + capas coloridas
+   - Topo: título, frase, botão "Começar pelo início" e a foto grande num arco.
+   - Embaixo: faixa escura com uma capa colorida para cada capítulo,
+     numa fileira que arrasta pro lado (setas no computador).
+
+   FOTO DO TOPO: coloque o ID do Google Drive da foto em WELCOME_HERO_PHOTO.
+   Sem ID, usa a foto redonda do menu.
+   ========================================================= */
+const WELCOME_HERO_PHOTO = "";
+
+(function(){
+  const css = `
+  .w2-hero{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); align-items:end; gap:20px;
+    background:var(--paper, #F4EFE7); border:1px solid var(--line); border-radius:22px; padding:34px 36px 0; overflow:hidden; margin:0 0 18px;}
+  .w2-text{align-self:center; padding-bottom:34px;}
+  .w2-kicker{font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.16em; color:var(--rec); margin:0 0 10px;}
+  .w2-title{font-family:'Big Shoulders Display',sans-serif; text-transform:uppercase; font-weight:800; font-size:64px;
+    line-height:.9; letter-spacing:0; color:var(--graphite); margin:0 0 14px;}
+  .w2-dek{font-size:15.5px; line-height:1.55; color:rgba(58,54,47,0.72); margin:0 0 20px; max-width:430px;}
+  .w2-cta{all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:8px; background:var(--graphite); color:#F4EFE7;
+    font-size:14.5px; font-weight:600; padding:13px 20px; border-radius:12px;}
+  .w2-cta:hover{filter:brightness(1.25);}
+  .w2-cta:focus-visible{outline:3px solid var(--rec); outline-offset:3px;}
+  .w2-photo{position:relative; height:340px; display:flex; justify-content:center; align-items:flex-end;}
+  .w2-blob{position:absolute; bottom:26px; left:50%; transform:translateX(-50%); width:290px; height:290px; border-radius:50%; background:#F1DCDD;}
+  .w2-ring{position:absolute; top:14px; right:6%; width:74px; height:74px; border-radius:50%; border:12px solid #DDE4D8;}
+  .w2-arch{position:relative; width:240px; height:320px; border-radius:120px 120px 0 0; overflow:hidden; background:#EADFCF;}
+  .w2-arch img{width:100%; height:100%; object-fit:cover; object-position:50% 20%; display:block;}
+
+  .w2-band{background:#211E1C; border-radius:22px; padding:22px 0 26px; margin:0 0 30px;}
+  .w2-top{display:flex; align-items:center; justify-content:space-between; padding:0 26px; margin:0 0 14px;}
+  .w2-label{font-size:17px; font-weight:500; color:#F4E7D6; margin:0;}
+  .w2-arrows{display:flex; gap:8px;}
+  .w2-arrow{all:unset; cursor:pointer; width:36px; height:36px; border-radius:50%; border:1px solid rgba(244,231,214,0.25);
+    color:#F4E7D6; display:flex; align-items:center; justify-content:center;}
+  .w2-arrow:hover{background:#F4E7D6; color:#211E1C;}
+  .w2-arrow svg{width:18px; height:18px;}
+  .w2-row{display:flex; gap:14px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth;
+    padding:4px 26px 6px; scroll-padding:0 26px; scrollbar-width:none;}
+  .w2-row::-webkit-scrollbar{display:none;}
+  .w2-cover{all:unset; box-sizing:border-box; cursor:pointer; flex:0 0 200px; height:300px; border-radius:16px; position:relative;
+    overflow:hidden; scroll-snap-align:start; display:flex; flex-direction:column; justify-content:flex-end; padding:18px 18px 20px;
+    transition:transform .18s ease;}
+  .w2-cover:hover{transform:translateY(-4px);}
+  .w2-cover:focus-visible{outline:3px solid #F4E7D6; outline-offset:3px;}
+  .w2-cover img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
+  .w2-cover .w2-ico{position:absolute; top:18px; left:18px; opacity:.55;}
+  .w2-cover .w2-ico svg{width:26px; height:26px;}
+  .w2-deco{position:absolute; top:-34px; right:-34px; width:110px; height:110px; border-radius:50%; border:13px solid currentColor; opacity:.18;}
+  .w2-num{position:relative; font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.24em; margin:0 0 8px; opacity:.85;}
+  .w2-name{position:relative; font-family:'Big Shoulders Display',sans-serif; font-weight:800; text-transform:uppercase;
+    font-size:30px; line-height:.92; margin:0; overflow-wrap:anywhere;}
+  .w2-desc{position:relative; font-size:12.5px; line-height:1.4; margin:9px 0 0; opacity:.85;}
+  .w2-c0{background:#C98891; color:#fff;}
+  .w2-c1{background:#63745A; color:#fff;}
+  .w2-c2{background:#EADFCF; color:#5A4430;}
+  .w2-c3{background:#F1DCDD; color:#7A3E48;}
+  @media (max-width:860px){
+    .w2-title{font-size:50px;}
+    .w2-hero{padding:26px 24px 0;}
+  }
+  @media (max-width:640px){
+    .w2-hero{grid-template-columns:1fr; gap:0;}
+    .w2-text{padding-bottom:8px;}
+    .w2-title{font-size:44px;}
+    .w2-photo{height:270px;}
+    .w2-blob{width:230px; height:230px;}
+    .w2-arch{width:190px; height:255px; border-radius:95px 95px 0 0;}
+    .w2-arrows{display:none;}
+    .w2-top{padding:0 18px;}
+    .w2-row{padding:4px 18px 6px; scroll-padding:0 18px;}
+    .w2-cover{flex-basis:170px; height:255px;}
+    .w2-name{font-size:26px;}
+  }`;
+  const st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+})();
+
+const W2_ARROW_L = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>';
+const W2_ARROW_R = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+
+welcomeHTML = function(s){
+  const avatarEl = document.querySelector('.brand .avatar');
+  const heroSrc = WELCOME_HERO_PHOTO
+    ? `https://drive.google.com/thumbnail?id=${esc(WELCOME_HERO_PHOTO)}&sz=w900`
+    : (avatarEl ? avatarEl.src : '');
+  const chapters = SECTIONS.filter(x => x !== s);
+  const first = chapters[0];
+  const covers = chapters.map((c, i) => {
+    const photo = WELCOME_PHOTOS[c.id];
+    const desc = (typeof WELCOME_SHORT !== 'undefined' && WELCOME_SHORT[c.id]) || '';
+    const media = photo
+      ? `<img src="https://drive.google.com/thumbnail?id=${esc(photo)}&sz=w600" alt="" loading="lazy">`
+      : `<span class="w2-deco"></span><span class="w2-ico">${sectionIconSVG(c.id)}</span>`;
+    return `<button type="button" class="w2-cover w2-c${i % 4}" data-go="${esc(c.id)}">${media}
+      <span class="w2-num">${String(i + 1).padStart(2, '0')}</span>
+      <span class="w2-name">${c.menu || c.title}</span>
+      ${desc ? `<span class="w2-desc">${desc}</span>` : ''}
+    </button>`;
+  }).join('');
+  return `
+    <div class="w2-hero">
+      <div class="w2-text">
+        <p class="w2-kicker">BEM-VINDA AO GUIA</p>
+        <h1 class="w2-title">${WELCOME_TITLE}</h1>
+        ${s.dek ? `<p class="w2-dek">${s.dek}</p>` : ''}
+        ${first ? `<button type="button" class="w2-cta" data-go="${esc(first.id)}">Começar pelo início →</button>` : ''}
+      </div>
+      <div class="w2-photo">
+        <span class="w2-blob"></span><span class="w2-ring"></span>
+        <div class="w2-arch">${heroSrc ? `<img src="${heroSrc}" alt="Fernanda Guimarães">` : ''}</div>
+      </div>
+    </div>
+    <div class="w2-band">
+      <div class="w2-top">
+        <p class="w2-label">Escolha por onde começar</p>
+        <div class="w2-arrows">
+          <button type="button" class="w2-arrow" data-w2="-1" aria-label="Voltar">${W2_ARROW_L}</button>
+          <button type="button" class="w2-arrow" data-w2="1" aria-label="Avançar">${W2_ARROW_R}</button>
+        </div>
+      </div>
+      <div class="w2-row">${covers}</div>
+    </div>`;
+};
+
+document.addEventListener('click', e => {
+  const go = e.target.closest('.w2-cover, .w2-cta');
+  if (go){ selectSection(go.dataset.go); window.scrollTo(0, 0); return; }
+  const arrow = e.target.closest('.w2-arrow');
+  if (arrow){
+    const row = arrow.closest('.w2-band').querySelector('.w2-row');
+    row.scrollBy({left: Number(arrow.dataset.w2) * row.clientWidth * 0.8, behavior: 'smooth'});
+  }
+});
