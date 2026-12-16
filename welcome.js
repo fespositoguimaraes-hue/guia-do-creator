@@ -208,3 +208,105 @@ blockHTML = function(b){
   if (b && b.type === 'linkcards') return linkcardsHTML(b);
   return _blockHTMLOriginal(b);
 };
+
+/* =========================================================
+   PROSPECÇÃO EM 4 ETAPAS
+   O capítulo vira uma trilha: Prepare → Encontre marcas → Candidate-se → Proposta.
+   Só a etapa escolhida aparece; o conteúdo continua vindo do guia.json.
+   ========================================================= */
+(function(){
+  const css = `
+  .pp-track{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:0 0 22px;}
+  .pp-step{all:unset; box-sizing:border-box; cursor:pointer; background:#fff; border:1px solid var(--line); border-radius:14px;
+    padding:14px; display:flex; flex-direction:column; gap:6px; transition:transform .15s ease, box-shadow .15s ease;}
+  .pp-step:hover{transform:translateY(-2px); box-shadow:0 8px 20px rgba(42,39,36,0.08);}
+  .pp-step:focus-visible{outline:2px solid var(--rec); outline-offset:2px;}
+  .pp-step.on{border:2px solid var(--rec); padding:13px; background:#FBF3F3;}
+  .pp-n{width:30px; height:30px; border-radius:50%; background:#EADFCF; color:#8A6B4A; display:flex; align-items:center;
+    justify-content:center; font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:600;}
+  .pp-step.on .pp-n{background:var(--rec); color:#fff;}
+  .pp-name{font-family:'Big Shoulders Display',sans-serif; font-weight:800; text-transform:uppercase; font-size:21px;
+    line-height:1; color:var(--graphite);}
+  .pp-sub{font-size:12.5px; color:rgba(58,54,47,0.6); line-height:1.3;}
+  .pp-pane{display:none;}
+  .pp-pane.on{display:block;}
+  .pp-next{all:unset; cursor:pointer; display:inline-block; margin-top:8px; background:var(--graphite); color:#fff;
+    font-size:13.5px; font-weight:600; padding:10px 16px; border-radius:10px;}
+  .pp-next:hover{filter:brightness(1.15);}
+  .pp-where{display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px;}
+  .pp-wcard{background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:8px;}
+  .pp-wico{width:42px; height:42px; border-radius:11px; display:flex; align-items:center; justify-content:center;}
+  .pp-wico svg{width:22px; height:22px;}
+  .pp-wtitle{font-size:15px; font-weight:600; color:var(--graphite);}
+  .pp-wtext{font-size:13px; line-height:1.45; color:rgba(58,54,47,0.7); margin:0;}
+  @media (max-width:640px){
+    .pp-track{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .pp-name{font-size:18px;}
+  }`;
+  const st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+})();
+
+const PP_STEPS = [
+  { name: "Prepare",      sub: "Deixe tudo pronto" },
+  { name: "Encontre",     sub: "Onde estão as marcas" },
+  { name: "Candidate-se", sub: "Mensagem em 5 linhas" },
+  { name: "Proposta",     sub: "Perguntas e valores" }
+];
+const PP_ICONS = [
+  '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 14h3"/>',
+  '<path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0z"/><path d="M9 12l2 2 4-4"/>',
+  '<path d="M3 11l18-8-8 18-2-8-8-2z"/>',
+  '<path d="M4 4h16v12H8l-4 4V4z"/>'
+];
+function ppWhereHTML(b){
+  const title = b.title ? `<h2 class="blk-title">${b.title}</h2>` : '';
+  const cards = (b.items || []).map((it, i) => {
+    const m = String(it).match(/^\s*<strong>(.*?):?<\/strong>:?\s*([\s\S]*)$/);
+    const t = m ? m[1].replace(/:$/, '') : '';
+    const body = (m ? m[2] : String(it)).replace(/^\s*(\S)/, c => c.toUpperCase());
+    return `<div class="pp-wcard">
+      <span class="pp-wico lc-c${i % 3}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${PP_ICONS[i % PP_ICONS.length]}</svg></span>
+      ${t ? `<div class="pp-wtitle">${t}</div>` : ''}
+      <p class="pp-wtext">${body}</p>
+    </div>`;
+  }).join('');
+  return `<section class="blk">${title}<div class="pp-where">${cards}</div></section>`;
+}
+function prospHTML(s){
+  const B = s.blocks;
+  const idx = t => B.findIndex(b => b.title && b.title.toLowerCase().startsWith(t));
+  const cuts = [0, idx('onde encontrar'), idx('a mensagem de candidatura'), idx('antes de falar de valores'), B.length];
+  if (cuts.some(c => c < 0) || !cuts.every((c, i) => i === 0 || c > cuts[i - 1])) return null;
+  const panes = PP_STEPS.map((st, i) => {
+    const part = B.slice(cuts[i], cuts[i + 1]);
+    const html = part.map(b => (b.type === 'bullets' && i === 1) ? ppWhereHTML(b) : blocksHTML([b])).join('');
+    const next = i < PP_STEPS.length - 1
+      ? `<button type="button" class="pp-next" data-pp="${i + 1}">Próxima etapa: ${PP_STEPS[i + 1].name} →</button>` : '';
+    return `<div class="pp-pane${i === 0 ? ' on' : ''}" data-pane="${i}">${html}${next}</div>`;
+  }).join('');
+  const track = PP_STEPS.map((st, i) => `
+    <button type="button" class="pp-step${i === 0 ? ' on' : ''}" data-pp="${i}">
+      <span class="pp-n">${i + 1}</span><span class="pp-name">${st.name}</span><span class="pp-sub">${st.sub}</span>
+    </button>`).join('');
+  return `<div class="pp-track">${track}</div>${panes}`;
+}
+const _renderPanelBodyOriginal = renderPanelBody;
+renderPanelBody = function(s){
+  if (s && s.id === 'prospeccao' && s.kind === 'blocks' && Array.isArray(s.blocks)) {
+    const html = prospHTML(s);
+    if (html) return html;
+  }
+  return _renderPanelBodyOriginal(s);
+};
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-pp]');
+  if (!btn) return;
+  const panel = btn.closest('.panel') || btn.closest('[id^="panel-"]');
+  if (!panel) return;
+  const n = btn.dataset.pp;
+  panel.querySelectorAll('.pp-step').forEach(x => x.classList.toggle('on', x.dataset.pp === n));
+  panel.querySelectorAll('.pp-pane').forEach(x => x.classList.toggle('on', x.dataset.pane === n));
+  if (btn.classList.contains('pp-next')) panel.querySelector('.pp-track').scrollIntoView({behavior:'smooth', block:'start'});
+});
