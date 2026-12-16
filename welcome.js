@@ -517,3 +517,168 @@ document.addEventListener('click', e => {
   const grid = document.getElementById('fmt-grid');
   if (grid) grid.scrollBy({ left: Number(btn.dataset.fm) * grid.clientWidth * 0.8, behavior: 'smooth' });
 });
+/* =========================================================
+   VÍDEOS DE CADA FORMATO EM "MÓDULOS"
+   Dentro de cada formato, os vídeos ficam numa fileira de capas verticais
+   que arrasta pro lado. Vídeo que ainda não foi enviado aparece como capa
+   escura "Vídeo em breve". Os botões do topo continuam iguais.
+   ========================================================= */
+(function(){
+  const css = `
+  .fv-top{display:flex; align-items:center; justify-content:space-between; margin:26px 0 12px;}
+  .fv-label{font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+    color:rgba(58,54,47,0.5); margin:0;}
+  .fmt-pane .video-gallery.fv-row{display:flex; justify-content:flex-start; flex-wrap:nowrap; gap:14px; overflow-x:auto;
+    scroll-snap-type:x mandatory; scroll-behavior:smooth; padding:2px 2px 16px; margin:0; scrollbar-width:thin;}
+  .fmt-pane .fv-row .video-item{flex:0 0 auto; scroll-snap-align:start; align-items:flex-start; gap:8px;}
+  .fmt-pane .fv-row .screen,
+  .fmt-pane .fv-row .screen.native,
+  .fmt-pane .fv-row .screen.placeholder,
+  .fmt-pane .video-gallery.multi.fv-row .screen,
+  .fmt-pane .video-gallery.multi.fv-row .screen.native,
+  .fmt-pane .video-gallery.multi.fv-row .screen.placeholder{width:200px; height:356px; margin:0; border-radius:16px; border:none;}
+  .fmt-pane .fv-row .screen.placeholder{position:relative; overflow:hidden; box-shadow:none; padding:0;
+    background:radial-gradient(120% 80% at 50% 30%, #5A534C 0%, #2E2A26 70%);
+    font-family:'Big Shoulders Display',sans-serif; font-weight:800; text-transform:uppercase; font-size:26px;
+    line-height:.95; letter-spacing:0; color:#F4E7D6;}
+  .fmt-pane .fv-row .screen.placeholder::before{content:""; position:absolute; top:-30px; right:-30px; width:110px; height:110px;
+    border-radius:50%; border:13px solid var(--rec); opacity:.85;}
+  .fmt-pane .fv-row .screen.placeholder::after{content:"@byfeguimaraes"; position:absolute; bottom:16px; left:0; right:0;
+    font-family:'IBM Plex Mono',monospace; font-weight:400; text-transform:none; font-size:11px; letter-spacing:.08em;
+    color:rgba(255,255,255,0.6);}
+  .fmt-pane .fv-row .screen.placeholder span{max-width:120px;}
+  .fmt-pane .fv-row .video-label{font-family:'Inter',sans-serif; font-size:13px; font-weight:600; letter-spacing:0;
+    color:var(--graphite); padding-left:2px;}
+  .fmt-pane .video-gallery.has-cards.fv-row{margin:0; padding:2px 2px 16px;}
+  @media (max-width:640px){
+    .fmt-pane .fv-row .screen,
+    .fmt-pane .fv-row .screen.native,
+    .fmt-pane .fv-row .screen.placeholder,
+    .fmt-pane .video-gallery.multi.fv-row .screen,
+    .fmt-pane .video-gallery.multi.fv-row .screen.native,
+    .fmt-pane .video-gallery.multi.fv-row .screen.placeholder{width:170px; height:302px;}
+  }`;
+  const st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+})();
+
+const _renderVideoPanelOriginal = renderVideoPanel;
+renderVideoPanel = function(s){
+  const html = _renderVideoPanelOriginal(s);
+  const n = (s.videos || []).length;
+  const top = `<div class="fv-top"><p class="fv-label">Vídeos de referência${n > 1 ? ' · arraste para o lado' : ''}</p></div>`;
+  return html.replace('<div class="viewer video-gallery', top + '<div class="viewer fv-row video-gallery');
+};
+
+/* sem o cartão "Roteiro" dentro dos formatos; "Quando usar" ocupa a linha inteira */
+const _buildGuideBeforeNoScript = buildGuide;
+buildGuide = function(){
+  _buildGuideBeforeNoScript();
+  document.querySelectorAll('.fmt-pane .card h3').forEach(h => {
+    if (h.textContent.trim() !== 'Roteiro') return;
+    const card = h.closest('.card');
+    const grid = card.parentElement;
+    card.remove();
+    const first = grid.querySelector('.card');
+    if (first) first.classList.add('full');
+  });
+};
+
+/* =========================================================
+   "VER ROTEIRO" EMBAIXO DE CADA VÍDEO
+   Aparece só nos vídeos que têm o campo "transcript" no guia.json
+   (o texto falado no vídeo). Abre uma janela com o texto e "Copiar roteiro".
+   ========================================================= */
+(function(){
+  const css = `
+  .fv-script-btn{all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:6px; margin-top:2px;
+    background:#fff; border:1px solid var(--line); border-radius:20px; padding:6px 12px; font-size:12.5px; font-weight:600;
+    color:var(--graphite);}
+  .fv-script-btn:hover{background:var(--graphite); color:#fff;}
+  .fv-script-btn svg{width:14px; height:14px;}
+  .fv-modal{position:fixed; inset:0; z-index:1000; background:rgba(42,39,36,0.55); display:flex; align-items:center;
+    justify-content:center; padding:20px;}
+  .fv-modal[hidden]{display:none;}
+  .fv-box{background:var(--paper, #F4EFE7); border-radius:18px; width:min(560px,100%); max-height:85vh; display:flex;
+    flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.3);}
+  .fv-head{display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:20px 22px 12px;}
+  .fv-kicker{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.14em; color:var(--rec); margin:0 0 4px;}
+  .fv-title{font-family:'Big Shoulders Display',sans-serif; font-weight:800; text-transform:uppercase; font-size:30px;
+    line-height:.95; margin:0; color:var(--graphite);}
+  .fv-close{all:unset; cursor:pointer; width:34px; height:34px; border-radius:50%; display:flex; align-items:center;
+    justify-content:center; background:#fff; border:1px solid var(--line); flex-shrink:0;}
+  .fv-close svg{width:16px; height:16px;}
+  .fv-text{margin:0 22px; padding:16px 18px; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:auto;
+    font-size:14.5px; line-height:1.6; color:var(--graphite); white-space:pre-wrap;}
+  .fv-foot{display:flex; align-items:center; gap:12px; padding:14px 22px 20px;}
+  .fv-copy{all:unset; cursor:pointer; background:var(--rec); color:#fff; font-size:13.5px; font-weight:600; padding:10px 16px;
+    border-radius:10px;}
+  .fv-copy:hover{filter:brightness(0.94);}
+  .fv-ok{font-size:12.5px; color:#5E7357;}`;
+  const st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+})();
+
+const FV_ICON_DOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>';
+const FV_ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+let FV_LIST = [];
+
+const _videoItemHTMLOriginal = videoItemHTML;
+videoItemHTML = function(v){
+  const html = _videoItemHTMLOriginal(v);
+  if (!v || !v.transcript || !String(v.transcript).trim()) return html;
+  const k = FV_LIST.push(v) - 1;
+  const btn = `<button type="button" class="fv-script-btn" data-fv="${k}">${FV_ICON_DOC}Ver roteiro</button>`;
+  return html.replace(/<\/div>\s*$/, btn + '</div>');
+};
+
+function fvModal(){
+  let m = document.getElementById('fv-modal');
+  if (m) return m;
+  m = document.createElement('div');
+  m.id = 'fv-modal';
+  m.className = 'fv-modal';
+  m.hidden = true;
+  m.innerHTML = `<div class="fv-box" role="dialog" aria-modal="true" aria-labelledby="fv-title">
+    <div class="fv-head"><div><p class="fv-kicker">ROTEIRO DO VÍDEO</p><h2 class="fv-title" id="fv-title"></h2></div>
+      <button type="button" class="fv-close" aria-label="Fechar">${FV_ICON_X}</button></div>
+    <div class="fv-text"></div>
+    <div class="fv-foot"><button type="button" class="fv-copy">Copiar roteiro</button><span class="fv-ok" aria-live="polite"></span></div>
+  </div>`;
+  document.body.appendChild(m);
+  return m;
+}
+document.addEventListener('click', async e => {
+  const open = e.target.closest('.fv-script-btn');
+  if (open){
+    const v = FV_LIST[Number(open.dataset.fv)];
+    if (!v) return;
+    const m = fvModal();
+    const pane = open.closest('.fmt-pane');
+    const fmtTitle = pane && pane.querySelector('.fmt-title') ? pane.querySelector('.fmt-title').textContent : '';
+    m.querySelector('.fv-title').textContent = v.label || fmtTitle || 'Vídeo';
+    m.querySelector('.fv-text').textContent = String(v.transcript).trim();
+    m.querySelector('.fv-ok').textContent = '';
+    m.hidden = false;
+    m.querySelector('.fv-close').focus();
+    return;
+  }
+  const m = document.getElementById('fv-modal');
+  if (!m || m.hidden) return;
+  if (e.target === m || e.target.closest('.fv-close')){ m.hidden = true; return; }
+  if (e.target.closest('.fv-copy')){
+    const text = m.querySelector('.fv-text').textContent;
+    try { await navigator.clipboard.writeText(text); }
+    catch(err){
+      const r = document.createRange(); r.selectNodeContents(m.querySelector('.fv-text'));
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); s.removeAllRanges();
+    }
+    m.querySelector('.fv-ok').textContent = 'Copiado!';
+  }
+});
+document.addEventListener('keydown', e => {
+  const m = document.getElementById('fv-modal');
+  if (e.key === 'Escape' && m && !m.hidden) m.hidden = true;
+});
