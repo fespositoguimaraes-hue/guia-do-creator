@@ -818,3 +818,21 @@ document.addEventListener('click', e => {
     row.scrollBy({left: Number(arrow.dataset.w2) * row.clientWidth * 0.8, behavior: 'smooth'});
   }
 });
+
+/* página de boas-vindas ocupa a largura toda da tela (as outras páginas continuam com 900px) */
+(function(){
+  const st = document.createElement('style');
+  st.textContent = `
+  #main:has(.panel.active .w2-hero){max-width:none; min-width:0; width:auto;}
+  @media (min-width:1100px){
+    .w2-hero{padding:44px 56px 0; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);}
+    .w2-title{font-size:clamp(64px,5.2vw,92px);}
+    .w2-dek{font-size:17px; max-width:520px;}
+    .w2-photo{height:400px;}
+    .w2-arch{width:290px; height:380px; border-radius:145px 145px 0 0;}
+    .w2-blob{width:350px; height:350px;}
+    .w2-row{padding-left:32px; padding-right:32px;}
+    .w2-top{padding:0 32px;}
+  }`;
+  document.head.appendChild(st);
+})();
