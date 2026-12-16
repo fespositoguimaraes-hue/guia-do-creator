@@ -381,3 +381,33 @@ buildGuide = function(){
     el.replaceWith(tmp.firstElementChild);
   });
 };
+
+/* =========================================================
+   FRASES CURTAS DOS CARTÕES DA PÁGINA DE BOAS-VINDAS
+   Cada cartão mostra a frase abaixo (inteira, sem cortar com "...").
+   Capítulo sem frase aqui mostra a descrição completa dele.
+   ========================================================= */
+const WELCOME_SHORT = {
+  "formatos": "Roteiros e vídeos de referência por formato",
+  "prospeccao": "Como chegar às marcas e fechar jobs",
+  "plataformas": "Onde se cadastrar para pegar campanhas",
+  "meus-conteudos": "Seu perfil também é portfólio",
+  "hooks": "Frases prontas para os 3 primeiros segundos",
+  "fotos": "Exemplos de fotos que as marcas pedem",
+  "checklist-entrega": "Grave e entregue sem retrabalho",
+  "equipamentos": "O que eu uso e onde comprar",
+  "afiliados": "Ganhe comissão indicando produtos",
+  "burocracia": "Nota fiscal, CNPJ e MEI sem susto"
+};
+(function(){
+  const st = document.createElement('style');
+  st.textContent = `.wl-desc{display:block; -webkit-line-clamp:unset; overflow:visible;}`;
+  document.head.appendChild(st);
+})();
+const _welcomeHTMLOriginal = welcomeHTML;
+welcomeHTML = function(s){
+  const saved = SECTIONS.map(x => x.dek);
+  SECTIONS.forEach(x => { if (x !== s && WELCOME_SHORT[x.id]) x.dek = WELCOME_SHORT[x.id]; });
+  try { return _welcomeHTMLOriginal(s); }
+  finally { SECTIONS.forEach((x, i) => { x.dek = saved[i]; }); }
+};
